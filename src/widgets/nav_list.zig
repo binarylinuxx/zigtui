@@ -10,6 +10,7 @@ pub const NavEntry = struct {
     active: bool = false,
     unread: bool = false,
     no_key: bool = false,
+    online: bool = false,
 };
 
 pub const NavList = struct {
@@ -17,8 +18,10 @@ pub const NavList = struct {
     entries: []const NavEntry,
     style: Style = .{},
     active_marker_style: Style = .{ .fg = .bright_white },
+    active_style: Style = .{ .modifier = .{ .bold = true } },
     unread_style: Style = .{ .fg = .bright_yellow },
     no_key_style: Style = .{ .fg = .bright_black },
+    online_style: Style = .{ .fg = .bright_green },
     block: ?Block = null,
 
     pub fn render(self: NavList, frame: *Frame, area: Rect) void {
@@ -50,7 +53,12 @@ pub const NavList = struct {
         while (i < self.entries.len and row < inner.height) : (i += 1) {
             const e = self.entries[i];
             const y = inner.y + @as(u16, @intCast(row));
-            const line_style = self.style.patch(e.style);
+            const line_style = if (e.active)
+                self.style.patch(e.style).patch(self.active_style)
+            else if (e.online)
+                self.style.patch(e.style).patch(self.online_style)
+            else
+                self.style.patch(e.style);
             const marker_style = if (e.active) self.style.patch(self.active_marker_style) else self.style;
             const unread_style = self.style.patch(self.unread_style);
             const no_key_style = self.style.patch(self.no_key_style);
