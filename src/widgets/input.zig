@@ -30,7 +30,6 @@ pub const Input = struct {
         var w: usize = 0;
         while (i < s.len) {
             const n = utf8LenForward(s, i);
-            _ = n;
             i += n;
             w += 1;
         }
