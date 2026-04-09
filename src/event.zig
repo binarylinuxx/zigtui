@@ -209,15 +209,15 @@ pub fn pollInput(parser: *Parser, timeout_ms: i32) !?Event {
         .revents = 0,
     }};
 
-    const first_ready = try std.posix.poll(&fds, timeout_ms);
+    const first_ready = std.posix.poll(&fds, timeout_ms) catch return null;
     if (first_ready == 0) return null;
 
     const continuation_ms: i32 = 25;
 
     while (true) {
         var buf: [64]u8 = undefined;
-        const n = try std.posix.read(std.posix.STDIN_FILENO, &buf);
-        if (n == 0) return null;
+        const n = std.posix.read(std.posix.STDIN_FILENO, &buf) catch return null;
+        if (n <= 0) return null;
 
         var i: usize = 0;
         while (i < n) : (i += 1) {
@@ -225,7 +225,7 @@ pub fn pollInput(parser: *Parser, timeout_ms: i32) !?Event {
         }
 
         fds[0].revents = 0;
-        const more = try std.posix.poll(&fds, continuation_ms);
+        const more = std.posix.poll(&fds, continuation_ms) catch return null;
         if (more == 0) {
             if (parser.state == .esc or parser.state == .csi) {
                 parser.state = .idle;
