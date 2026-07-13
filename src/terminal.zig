@@ -38,11 +38,12 @@ pub fn Terminal(comptime WriterType: type) type {
 
         pub fn resize(self: *Self, width: u16, height: u16) !void {
             try self.buffer.resize(width, height);
-            // Invalidate previous buffer so next flush does a full repaint.
-            if (self.backend.previous) |*prev| {
-                prev.deinit();
-                self.backend.previous = null;
-            }
+            self.backend.invalidate();
+        }
+
+        /// Force a complete repaint on the next frame.
+        pub fn invalidate(self: *Self) void {
+            self.backend.invalidate();
         }
 
         pub fn draw(self: *Self, render_fn: anytype) !void {

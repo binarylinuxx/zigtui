@@ -11,11 +11,7 @@ pub const RawModeGuard = struct {
         }
 
         const fd = std.posix.STDIN_FILENO;
-        if (!std.posix.isatty(fd)) {
-            return .{ .original = null };
-        }
-
-        const original = try std.posix.tcgetattr(fd);
+        const original = std.posix.tcgetattr(fd) catch return .{ .original = null };
         var raw = original;
 
         raw.iflag.IXON = false;

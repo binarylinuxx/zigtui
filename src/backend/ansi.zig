@@ -22,6 +22,12 @@ pub fn AnsiBackend(comptime WriterType: type) type {
             if (self.previous) |*prev| prev.deinit();
         }
 
+        /// Discard terminal state after an external write or a known redraw mismatch.
+        pub fn invalidate(self: *Self) void {
+            if (self.previous) |*prev| prev.deinit();
+            self.previous = null;
+        }
+
         pub fn flush(self: *Self, current: *const Buffer) !void {
             var force_full_repaint = false;
             const prev = blk: {
@@ -38,9 +44,9 @@ pub fn AnsiBackend(comptime WriterType: type) type {
                 break :blk p;
             };
 
-            var out = std.ArrayList(u8).empty;
-            defer out.deinit(self.allocator);
-            const w = out.writer(self.allocator);
+            var out = std.Io.Writer.Allocating.init(self.allocator);
+            defer out.deinit();
+            const w = &out.writer;
 
             if (force_full_repaint) {
                 try w.writeAll("\x1b[2J\x1b[H");
@@ -68,7 +74,9 @@ pub fn AnsiBackend(comptime WriterType: type) type {
                     }
 
                     // Cheap equality check: skip if unchanged.
-                    if (cellEquals(new_cell, old_cell)) continue;
+                    // A full repaint starts with ED(2), so unchanged cells must be
+                    // emitted too; otherwise the terminal remains blank.
+                    if (!force_full_repaint and cellEquals(new_cell, old_cell)) continue;
 
                     // Move cursor if not already positioned here.
                     if (cursor_row != @as(i32, y) or cursor_col != @as(i32, x)) {
@@ -106,14 +114,33 @@ pub fn AnsiBackend(comptime WriterType: type) type {
             try w.writeAll("\x1b[0m");
 
             // Only hit the fd if there is something to write.
-            if (out.items.len > 0) {
-                try self.writer.writeAll(out.items);
+            if (out.written().len > 0) {
+                try self.writer.writeAll(out.written());
             }
 
             // Swap current → previous for next frame.
             std.mem.copyForwards(Cell, prev.cells, current.cells);
         }
     };
+}
+
+test "invalidated backend repaints unchanged cells" {
+    var output = std.Io.Writer.Allocating.init(std.testing.allocator);
+    defer output.deinit();
+
+    var backend = AnsiBackend(*std.Io.Writer).init(std.testing.allocator, &output.writer);
+    defer backend.deinit();
+    var buffer = try Buffer.init(std.testing.allocator, 4, 1);
+    defer buffer.deinit();
+    buffer.setSymbol(0, 0, 'A', .{});
+
+    try backend.flush(&buffer);
+    output.clearRetainingCapacity();
+    backend.invalidate();
+    try backend.flush(&buffer);
+
+    try std.testing.expect(std.mem.indexOf(u8, output.written(), "\x1b[2J\x1b[H") != null);
+    try std.testing.expect(std.mem.indexOf(u8, output.written(), "A") != null);
 }
 
 fn cellEquals(a: *const Cell, b: *const Cell) bool {

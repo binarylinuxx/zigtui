@@ -1,14 +1,23 @@
 const std = @import("std");
 const zt = @import("zigtui");
 
-pub fn main() !void {
-    var gpa = std.heap.GeneralPurposeAllocator(.{}){};
-    defer _ = gpa.deinit();
-    const allocator = gpa.allocator();
+const FlushingWriter = struct {
+    writer: *std.Io.Writer,
 
-    const writer = std.fs.File.stdout().deprecatedWriter();
+    pub fn writeAll(self: FlushingWriter, bytes: []const u8) !void {
+        try self.writer.writeAll(bytes);
+        try self.writer.flush();
+    }
+};
 
-    var term = try zt.Terminal(@TypeOf(writer)).init(allocator, writer, 80, 24);
+pub fn main(init: std.process.Init) !void {
+    const allocator = std.heap.page_allocator;
+    var output_buffer: [4096]u8 = undefined;
+    var output = std.Io.File.stdout().writer(init.io, &output_buffer);
+    defer output.interface.flush() catch {};
+    const writer = FlushingWriter{ .writer = &output.interface };
+
+    var term = try zt.Terminal(FlushingWriter).init(allocator, writer, 80, 24);
     defer term.deinit();
 
     var app = App{};
