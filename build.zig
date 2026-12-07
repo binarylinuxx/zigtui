@@ -37,7 +37,7 @@ pub fn build(b: *std.Build) void {
     b.installArtifact(example);
 
     const run_example = b.addRunArtifact(example);
-    if (b.args) |args| run_example.addArgs(args);
+    run_example.addPassthruArgs();
 
     const run_step = b.step("run", "Run zigtui demo");
     run_step.dependOn(&run_example.step);

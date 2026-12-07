@@ -4,7 +4,7 @@ const Style = @import("style.zig").Style;
 const unicode = @import("unicode.zig");
 
 pub const Cell = struct {
-    symbol: [32]u8 = [_]u8{' '} ++ [_]u8{0} ** 31,
+    symbol: [32]u8 = [_]u8{' '} ++ @as([31]u8, @splat(0)),
     symbol_len: u8 = 1,
     continuation: bool = false,
     style: Style = .{},
